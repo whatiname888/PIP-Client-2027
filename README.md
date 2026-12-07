@@ -154,3 +154,11 @@ Windows 的 Qt、MinGW 和依赖必须使用兼容 ABI；Ubuntu 同样需要匹�
 Qt 私有 RHI API，应遵守同版 kit 约束；该警告本身不代表构建失败。
 首次构建或 CMake 重配可能先执行 QML 导入扫描，随后才显示 Ninja 编译进度。
 判断结果应查看最终退出码及 `FAILED` / `error`，不要仅凭以上提示判断失败。
+
+## MFC 实现（Windows 原生）
+
+`mfc/` 目录提供一份不依赖 Qt 的 Windows MFC 实现，与 Qt/QML 版本并行维护，共用 `proto/`、
+`resources/` 与设计文档：欢迎页、比赛页视频层与 HUD、客户端菜单、MQTT 3.1.1、图传
+（UDP + FFmpeg HEVC）、自定义控制器串口与原生键鼠。构建与运行见
+[`mfc/README.md`](mfc/README.md)，移植边界与已知差异见
+[`docs/mfc/README.md`](docs/mfc/README.md)。
