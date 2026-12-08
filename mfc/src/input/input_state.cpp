@@ -20,8 +20,8 @@ constexpr double kMaximumMotionMagnitude = 1e12;
 /**
  * 官方 keyboard_value 的固定位映射；返回 bit 下标，不参与协议的键返回 -1。
  *
- * 右 Shift/右 Ctrl 与左侧合并到同一 bit：Raw Input 的 VKey 在不同驱动上可能报
- * VK_SHIFT/VK_CONTROL，也可能报 VK_L*/VK_R* 具体键，因此两组都接受。
+ * 右 Shift 与右 Ctrl 合并到左侧同一 bit：Raw Input 的 VKey 在不同驱动上可能报
+ * VK_SHIFT 或 VK_CONTROL，也可能报具体的 VK_LSHIFT、VK_RSHIFT 等键，因此两组都接受。
  */
 int KeyboardBitForVirtualKey(std::uint32_t virtual_key) {
     switch (virtual_key) {

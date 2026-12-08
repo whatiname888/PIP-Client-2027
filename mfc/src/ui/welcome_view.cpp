@@ -48,7 +48,7 @@ bool WelcomeView::Create(CWnd* parent, ClientController* controller) {
     controller_ = controller;
     const CString class_name = AfxRegisterWndClass(
         CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), nullptr);
-    if (!Create(class_name, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, CRect(0, 0, 100, 100),
+    if (!CWnd::Create(class_name, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, CRect(0, 0, 100, 100),
                 parent, 0)) {
         return false;
     }
@@ -66,6 +66,8 @@ void WelcomeView::Refresh() {
     Layout();
     InvalidateRect(nullptr, FALSE);
 }
+
+BOOL WelcomeView::OnEraseBkgnd(CDC* /*dc*/) { return TRUE; }
 
 void WelcomeView::OnSize(UINT type, int width, int height) {
     CWnd::OnSize(type, width, height);

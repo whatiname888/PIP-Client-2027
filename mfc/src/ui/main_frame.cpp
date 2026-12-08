@@ -4,6 +4,7 @@
 
 #include "common/logger.h"
 #include "common/paths.h"
+#include "common/strings.h"
 #include "res/resource.h"
 #include "ui/theme.h"
 #include "ui/ui_commands.h"
@@ -12,6 +13,28 @@ namespace pip {
 namespace {
 
 constexpr UINT kRefreshTimerId = 1;
+
+/** 创建窗口前读取系统 DPI 比例，保证初始尺寸按逻辑像素换算成物理像素。 */
+float SystemDpiScale() {
+    using GetDpiForSystemFn = UINT(WINAPI*)();
+    const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    if (user32) {
+        const auto get_dpi =
+            reinterpret_cast<GetDpiForSystemFn>(GetProcAddress(user32, "GetDpiForSystem"));
+        if (get_dpi) {
+            const UINT dpi = get_dpi();
+            if (dpi > 0) {
+                return static_cast<float>(dpi) / 96.0F;
+            }
+        }
+    }
+    HDC screen = GetDC(nullptr);
+    const int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSY) : 96;
+    if (screen) {
+        ReleaseDC(nullptr, screen);
+    }
+    return dpi > 0 ? static_cast<float>(dpi) / 96.0F : 1.0F;
+}
 
 /** 读取窗口 DPI 比例；早期系统不支持 GetDpiForWindow 时退回 96 DPI。 */
 float WindowDpiScale(HWND window) {
@@ -75,7 +98,10 @@ bool MainFrame::CreateMainWindow() {
     const CString class_name = AfxRegisterWndClass(
         CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), nullptr, icon);
 
-    CRect rect(0, 0, 1280, 720);
+    // 1280x720 是逻辑尺寸：按系统 DPI 换成物理像素，否则高 DPI 下自绘布局会溢出窗口。
+    const float dpi_scale = SystemDpiScale();
+    CRect rect(0, 0, static_cast<int>(std::lround(1280.0F * dpi_scale)),
+               static_cast<int>(std::lround(720.0F * dpi_scale)));
     if (!Create(class_name, L"PIP Client (MFC)", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, rect,
                 nullptr, nullptr)) {
         return false;
@@ -256,7 +282,7 @@ void MainFrame::ToggleFullScreen() {
     }
 }
 
-bool MainFrame::PreTranslateMessage(MSG* message) {
+BOOL MainFrame::PreTranslateMessage(MSG* message) {
     if (message->message == WM_KEYDOWN) {
         switch (message->wParam) {
             case VK_F11:

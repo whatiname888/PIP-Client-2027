@@ -74,10 +74,11 @@ bool Logger::Open(const std::wstring& directory, std::wstring* error) {
 
     const std::wstring path =
         directory_ + L"\\session-" + ToWide(FileTimestamp()) + L".log";
-    if (_wfopen_s(&file_, path.c_str(), L"wb") != 0 || !file_) {
+    const errno_t open_result = _wfopen_s(&file_, path.c_str(), L"wb");
+    if (open_result != 0 || !file_) {
         file_ = nullptr;
         if (error) {
-            *error = L"无法打开日志文件: " + path;
+            *error = L"无法打开日志文件 (errno=" + std::to_wstring(open_result) + L"): " + path;
         }
         return false;
     }

@@ -76,6 +76,36 @@ Windows 原生交付与教学/维护场景：单进程、无 Qt 运行时依赖�
   4. 播放 HEVC 图传流，确认首帧、丢包恢复与退出清屏；
   5. 串口回环验证 0x0311 收发；键鼠启用后确认 75/200 Hz 发布与关闭时的中立帧。
 
+## 6. 构建与运行验证（2026-12-09）
+
+本机用 **Visual Studio Build Tools 2022 17.14**（MSVC 14.44 + MFC 组件 + Windows SDK 10.0.26100）、
+**Protobuf 3.20.3**（静态库，`/MD`）与 **FFmpeg 7.1** 共享 SDK 完成了首次真实构建：
+
+| 步骤 | 结果 |
+| --- | --- |
+| CMake 配置（Ninja + Release） | 通过；`protoc 3.20.3` 版本校验通过 |
+| 全量编译（28 个源文件） | 通过，0 错误；仅有 MFC/系统头的常规 4 级警告 |
+| 链接 `PIPClientMfc.exe` | 通过（1.3 MB），MFC/Protobuf/FFmpeg 依赖闭包正确 |
+| 启动 | 通过：欢迎页 → RMUL → 比赛页 → Esc 菜单切换，日志与偏好正常写入 |
+
+首轮构建修复的问题（均已提交）：
+
+1. `include(ffmpeg.cmake)` 在 CMake 中按“文件名”解析，不会搜索 `CMAKE_MODULE_PATH`；改为 `include(ffmpeg)`。
+2. Ninja 生成器不会像 VS 工程那样自动补 MFC：显式加入 `_AFXDLL`、`atlmfc/include`、`mfc140u.lib`、`mfcs140u.lib`。
+3. Unicode MFC 需要 `/ENTRY:wWinMainCRTStartup`，否则 CRT 找 ANSI `WinMain`。
+4. `res/app.rc` 已嵌入清单，链接器再加一份会触发 `CVT1100`；改为 `/MANIFEST:NO`。
+5. `WIN32_LEAN_AND_MEAN` 会让 `gdiplus.h` 缺少 COM 头（`IStream`/`PROPID`），从工程宏中移除。
+6. 初始窗口大小需按系统 DPI 换算（1280×720 逻辑 → 1920×1080 @150%），否则自绘布局溢出。
+7. HUD 字体改为按设计画布缩放 `s` 取精确像素字号，不能再乘一次 DPI。
+8. FFmpeg 运行库要复制**整个 bin 目录**：`avcodec` 还依赖 `swresample`。
+9. 菜单浮层需显式 `SetWindowPos(HWND_TOP)` 才能盖住后创建的 arena 视图。
+10. 会话页内容较高，按钮改为跟随内容流式排布；纯文字页面贴底排布。
+
+运行截图见 [`screenshots/`](screenshots/)：欢迎页、RMUL 比赛页、客户端菜单。
+
+**未在本次验证覆盖**：真实 Broker 联调（22 topic 订阅/发布）、真实 UDP 图传码流、
+自定义控制器串口回环、原生键鼠在比赛页的输出（需要机器人网络或回环设备）。
+
 ## 7. 设计规格来源
 
 - [`spec/ui_spec.md`](spec/ui_spec.md)：欢迎页、菜单、HUD 的坐标/颜色/字号与无数据规则

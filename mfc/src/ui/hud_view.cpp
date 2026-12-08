@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "common/paths.h"
+#include "common/strings.h"
 #include "ui/theme.h"
 
 namespace pip {
@@ -29,6 +30,12 @@ struct Mapping {
     float Y(float y) const { return oy + y * s; }
     float Len(float value) const { return value * s; }
 };
+
+/** HUD 字体：设计像素按画布缩放 s 换算成设备像素，再取精确字号缓存。 */
+Gdiplus::Font* HudFont(float s, float design_px, int weight) {
+    const int pixel_size = std::max(6, static_cast<int>(std::lround(design_px * s)));
+    return theme::FontPx(pixel_size, weight);
+}
 
 std::wstring RoleKey(Role role) {
     switch (role) {
@@ -243,27 +250,27 @@ void HudView::PaintRobotCard(Gdiplus::Graphics& graphics, const CRect& rect, Tea
         graphics.DrawImage(icon.get(), Gdiplus::RectF(icon_x, icon_y, 60.0F * s, 60.0F * s));
     } else {
         draw::Text(graphics, L"?", Gdiplus::RectF(icon_x, icon_y, 60.0F * s, 60.0F * s),
-                   *theme::Font(40.0F, 700), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
+                   *HudFont(s, 40.0F, 700), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
     }
 
     draw::Text(graphics, role_name,
                Gdiplus::RectF(card.X + 10.0F * s, card.Y + 76.0F * s, 136.0F * s, 24.0F * s),
-               *theme::Font(20.0F, 400), Gdiplus::Color(192, 204, 213));
+               *HudFont(s, 20.0F, 400), Gdiplus::Color(192, 204, 213));
 
     const std::wstring hp_text = FormatValue(has_health, health);
     draw::Text(graphics, hp_text,
                Gdiplus::RectF(card.X + 10.0F * s, card.Y + 105.0F * s, 100.0F * s, 38.0F * s),
-               *theme::Font(33.0F, 700), Gdiplus::Color(215, 225, 230));
+               *HudFont(s, 33.0F, 700), Gdiplus::Color(215, 225, 230));
     draw::Text(graphics, max_health != 0 ? L"/ " + std::to_wstring(max_health) : L"/ —",
                Gdiplus::RectF(card.X + 100.0F * s, card.Y + 120.0F * s, 50.0F * s, 20.0F * s),
-               *theme::Font(16.0F, 400), Gdiplus::Color(215, 225, 230));
+               *HudFont(s, 16.0F, 400), Gdiplus::Color(215, 225, 230));
 
     draw::Text(graphics, L"AMMO",
                Gdiplus::RectF(card.X + 10.0F * s, card.Y + 164.0F * s, 80.0F * s, 18.0F * s),
-               *theme::Font(16.0F, 400), Gdiplus::Color(192, 204, 213));
+               *HudFont(s, 16.0F, 400), Gdiplus::Color(192, 204, 213));
     draw::Text(graphics, FormatValue(ammo_known, ammo),
                Gdiplus::RectF(card.X + 96.0F * s, card.Y + 154.0F * s, 50.0F * s, 26.0F * s),
-               *theme::Font(24.0F, 700), Gdiplus::Color(192, 204, 213), draw::Align::kFar);
+               *HudFont(s, 24.0F, 700), Gdiplus::Color(192, 204, 213), draw::Align::kFar);
 }
 
 void HudView::PaintScoreboard(Gdiplus::Graphics& graphics, const HudContext& context, float s,
@@ -284,20 +291,23 @@ void HudView::PaintScoreboard(Gdiplus::Graphics& graphics, const HudContext& con
     const bool cp_known = snapshot.has_global_units;
     draw::Text(graphics, cp_known ? std::to_wstring(snapshot.total_cp_ally) : L"—",
                Gdiplus::RectF(map.X(830.0F + 12.0F), bar_y, map.Len(349.0F), bar_h),
-               *theme::Font(36.0F, 700), Gdiplus::Color(215, 225, 230), draw::Align::kFar);
+               *HudFont(s, 36.0F, 700), Gdiplus::Color(215, 225, 230), draw::Align::kFar);
     draw::Text(graphics, cp_known ? std::to_wstring(snapshot.total_cp_enemy) : L"—",
                Gdiplus::RectF(map.X(830.0F + 539.0F), bar_y, map.Len(349.0F), bar_h),
-               *theme::Font(36.0F, 700), Gdiplus::Color(215, 225, 230), draw::Align::kNear);
+               *HudFont(s, 36.0F, 700), Gdiplus::Color(215, 225, 230), draw::Align::kNear);
 
     // 中央时间块：底块 + mm:ss；阶段名放在下方。
     const Gdiplus::RectF clock_block(map.X(830.0F + 377.0F), bar_y, map.Len(146.0F), bar_h);
     draw::FillRoundedRect(graphics, clock_block, 3.0F * s, Gdiplus::Color(38, 183, 194, 194));
     draw::Text(graphics, FormatClock(snapshot.has_game_status, snapshot.stage_countdown_sec),
-               clock_block, *theme::Font(40.0F, 700), theme::Colors().text, draw::Align::kCenter);
+               clock_block, *HudFont(s, 40.0F, 700), theme::Colors().text, draw::Align::kCenter);
 
-    draw::Text(graphics, StageName(snapshot.current_stage),
-               Gdiplus::RectF(map.X(830.0F), map.Y(top + 46.0F), map.Len(900.0F), map.Len(26.0F)),
-               *theme::Font(19.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
+    if (snapshot.has_game_status) {
+        draw::Text(graphics, StageName(snapshot.current_stage),
+                   Gdiplus::RectF(map.X(830.0F), map.Y(top + 124.0F), map.Len(900.0F),
+                                  map.Len(26.0F)),
+                   *HudFont(s, 19.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
+    }
 
     // 三个控制点：只表达 B/C/R 位置，不推断归属。
     const wchar_t* points[] = {L"B", L"C", L"R"};
@@ -311,7 +321,7 @@ void HudView::PaintScoreboard(Gdiplus::Graphics& graphics, const HudContext& con
         Gdiplus::Pen pen(Gdiplus::Color(193, 203, 207), 2.0F * s);
         pen.SetDashStyle(Gdiplus::DashStyleDash);
         graphics.DrawRectangle(&pen, box_rect);
-        draw::Text(graphics, label, box_rect, *theme::Font(24.0F, 700),
+        draw::Text(graphics, label, box_rect, *HudFont(s, 24.0F, 700),
                    Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
         x += box + gap;
     }
@@ -322,7 +332,7 @@ void HudView::PaintScoreboard(Gdiplus::Graphics& graphics, const HudContext& con
         draw::Text(graphics, hint,
                    Gdiplus::RectF(map.X(830.0F + 240.0F), map.Y(top + 196.0F), map.Len(420.0F),
                                   map.Len(28.0F)),
-                   *theme::Font(19.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
+                   *HudFont(s, 19.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
     }
 }
 
@@ -337,10 +347,10 @@ void HudView::PaintMinimap(Gdiplus::Graphics& graphics, const HudContext& contex
 
     draw::Text(graphics, L"银币大道 · 小地图",
                Gdiplus::RectF(frame.X, frame.Y + 16.0F * s, frame.Width, 28.0F * s),
-               *theme::Font(20.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
+               *HudFont(s, 20.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
     draw::Text(graphics, L"SVG 底图未接入",
                Gdiplus::RectF(frame.X, frame.GetBottom() - 48.0F * s, frame.Width, 24.0F * s),
-               *theme::Font(18.0F, 400), Gdiplus::Color(154, 171, 183), draw::Align::kCenter);
+               *HudFont(s, 18.0F, 400), Gdiplus::Color(154, 171, 183), draw::Align::kCenter);
     (void)context;
 }
 
@@ -370,17 +380,17 @@ void HudView::PaintDashboard(Gdiplus::Graphics& graphics, const HudContext& cont
         if (icon) {
             graphics.DrawImage(icon.get(), icon_rect);
         } else {
-            draw::Text(graphics, L"?", icon_rect, *theme::Font(84.0F, 700),
+            draw::Text(graphics, L"?", icon_rect, *HudFont(s, 84.0F, 700),
                        Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
         }
     } else {
-        draw::Text(graphics, L"?", icon_rect, *theme::Font(84.0F, 700),
+        draw::Text(graphics, L"?", icon_rect, *HudFont(s, 84.0F, 700),
                    Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
     }
     draw::Text(graphics, identity_known ? RoleLabel(own_role) : L"身份未配置",
                Gdiplus::RectF(map.X(left + 8.0F), map.Y(top + 170.0F), map.Len(176.0F),
                               map.Len(32.0F)),
-               *theme::Font(20.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
+               *HudFont(s, 20.0F, 400), Gdiplus::Color(192, 204, 213), draw::Align::kCenter);
 
     // 主血条：真实比例由 current_health / max_health 计算；未知时只画中性斜纹。
     const Gdiplus::RectF hp_track = map.Rect(left + 202.0F, top + 5.0F, 958.0F, 57.0F);
@@ -401,7 +411,7 @@ void HudView::PaintDashboard(Gdiplus::Graphics& graphics, const HudContext& cont
         hp_known ? std::to_wstring(snapshot.current_health) + L" / " +
                        std::to_wstring(snapshot.max_health)
                  : L"— / —";
-    draw::Text(graphics, hp_text, hp_track, *theme::Font(36.0F, 700), theme::Colors().text,
+    draw::Text(graphics, hp_text, hp_track, *HudFont(s, 36.0F, 700), theme::Colors().text,
                draw::Align::kCenter);
 
     // 资源行：当前协议只接入热量，缓冲/功率显示未知单位。
@@ -410,15 +420,15 @@ void HudView::PaintDashboard(Gdiplus::Graphics& graphics, const HudContext& cont
                              : L"热量 — %",
                Gdiplus::RectF(map.X(left + 202.0F), map.Y(top + 72.0F), map.Len(466.0F),
                               map.Len(30.0F)),
-               *theme::Font(21.0F, 400), Gdiplus::Color(192, 204, 213));
+               *HudFont(s, 21.0F, 400), Gdiplus::Color(192, 204, 213));
     draw::Text(graphics, L"缓冲 — J",
                Gdiplus::RectF(map.X(left + 202.0F + 492.0F), map.Y(top + 72.0F), map.Len(466.0F),
                               map.Len(30.0F)),
-               *theme::Font(21.0F, 400), Gdiplus::Color(192, 204, 213));
+               *HudFont(s, 21.0F, 400), Gdiplus::Color(192, 204, 213));
     draw::Text(graphics, L"功率 — W",
                Gdiplus::RectF(map.X(left + 202.0F), map.Y(top + 117.0F), map.Len(466.0F),
                               map.Len(30.0F)),
-               *theme::Font(21.0F, 400), Gdiplus::Color(192, 204, 213));
+               *HudFont(s, 21.0F, 400), Gdiplus::Color(192, 204, 213));
 
     // 模块灯：只有红灯素材，未接入字段一律红灯，避免伪绿。
     const wchar_t* modules[] = {L"主控", L"电源管理", L"图传", L"RFID", L"UWB",
@@ -434,9 +444,9 @@ void HudView::PaintDashboard(Gdiplus::Graphics& graphics, const HudContext& cont
                                   2.0F * s, theme::Colors().red);
         }
         lx += 20.0F * s + 3.0F * s;
-        draw::Text(graphics, name, Gdiplus::RectF(lx, ly, 62.0F * s, 22.0F * s),
-                   *theme::Font(15.0F, 400), Gdiplus::Color(192, 204, 213));
-        lx += 62.0F * s + 12.0F * s;
+        draw::Text(graphics, name, Gdiplus::RectF(lx, ly, 66.0F * s, 22.0F * s),
+                   *HudFont(s, 14.0F, 400), Gdiplus::Color(192, 204, 213));
+        lx += 66.0F * s + 8.0F * s;
     }
 }
 
@@ -447,11 +457,11 @@ void HudView::PaintConnectionBadge(Gdiplus::Graphics& graphics, const HudContext
     const std::wstring status =
         L"MQTT " + std::wstring(snapshot.mqtt_connected ? L"已连接" : L"未连接") + L"   ·   图传 " +
         std::wstring(context.video_running ? L"运行中" : L"已停止") + L"   ·   键鼠 " +
-        std::wstring(context.input_state.empty() ? L"—" : L"已启用");
+        (context.input_state.empty() ? std::wstring(L"—") : ToWide(context.input_state));
     draw::Text(graphics, status,
                Gdiplus::RectF(map.X(window_right - 700.0F), map.Y(window_top + 330.0F),
                               map.Len(680.0F), map.Len(26.0F)),
-               *theme::Font(19.0F, 400), Gdiplus::Color(154, 171, 183), draw::Align::kFar);
+               *HudFont(s, 19.0F, 400), Gdiplus::Color(154, 171, 183), draw::Align::kFar);
 }
 
 }  // namespace pip

@@ -68,6 +68,14 @@ const wchar_t* DisplayFamily();
  */
 Gdiplus::Font* Font(float logical_px, int weight = 400);
 
+/**
+ * 取一个精确像素字号的缓存字体（不乘 DPI 与 UI 档位）。
+ *
+ * 供 HUD 等已按设计画布自行缩放的模块使用：字号由调用方按 s = min(W/2560, H/1440)
+ * 换算好后传入，避免再被 DPI 缩放一次。
+ */
+Gdiplus::Font* FontPx(int pixel_size, int weight = 400);
+
 /** 注册随包字体（私有、不可枚举）；失败时保留系统字体回退。 */
 void LoadBundledFonts(const std::wstring& assets_directory);
 

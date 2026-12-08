@@ -26,7 +26,6 @@ BOOL CPIPClientApp::InitInstance() {
     InitCommonControlsEx(&controls);
 
     CWinApp::InitInstance();
-    AfxEnableControlContainer();
 
     std::wstring log_error;
     if (!pip::Logger::Instance().Open(pip::paths::LogDirectory(), &log_error)) {

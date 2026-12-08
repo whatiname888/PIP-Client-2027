@@ -18,7 +18,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MFC_FLAG 2)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(ffmpeg.cmake)
+include(ffmpeg)
 
 # 协议定义与 Qt 版共用同一份 proto/，避免两套 wire 定义漂移。
 set(PIP_PROTO_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../proto")
@@ -102,6 +102,13 @@ set(PIP_MFC_SOURCES
 
 add_executable(PIPClientMfc WIN32 ${PIP_MFC_SOURCES})
 
+# Ninja 生成器不会像 VS 工程那样自动补 MFC 头文件目录与库，这里按编译器位置显式推导。
+get_filename_component(PIP_MFC_CL_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+get_filename_component(PIP_MFC_TOOLSET_DIR "${PIP_MFC_CL_DIR}/../../.." ABSOLUTE)
+set(PIP_MFC_ROOT "${PIP_MFC_TOOLSET_DIR}/atlmfc")
+target_include_directories(PIPClientMfc PRIVATE "${PIP_MFC_ROOT}/include")
+target_link_directories(PIPClientMfc PRIVATE "${PIP_MFC_ROOT}/lib/x64")
+
 target_include_directories(PIPClientMfc PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"          # res/resource.h
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -110,11 +117,16 @@ target_include_directories(PIPClientMfc PRIVATE
 target_compile_definitions(PIPClientMfc PRIVATE
     PIP_VERSION="${PIP_VERSION_FULL}"
     PIP_VERSION_BASE="${PIP_VERSION_BASE}"
+    _AFXDLL
     UNICODE
     _UNICODE
     NOMINMAX
-    WIN32_LEAN_AND_MEAN
     _WIN32_WINNT=0x0A00)
+
+# 清单由 res/app.rc 以 RT_MANIFEST 嵌入，关闭链接器再生成一份，避免 CVT1100 重复资源。
+set_target_properties(PIPClientMfc PROPERTIES LINK_FLAGS "/MANIFEST:NO")
+# MFC 提供 wWinMain（mfcs140u.lib）；Unicode 工程必须用 wWinMainCRTStartup，否则 CRT 找 ANSI WinMain。
+target_link_options(PIPClientMfc PRIVATE /ENTRY:wWinMainCRTStartup)
 
 target_compile_options(PIPClientMfc PRIVATE
     /W4
@@ -133,7 +145,9 @@ target_link_libraries(PIPClientMfc PRIVATE
     shell32
     version
     protobuf::libprotobuf
-    pip_ffmpeg)
+    pip_ffmpeg
+    mfc140u
+    mfcs140u)
 
 # 生成 protobuf C++ 源码到构建目录；与 Qt 版同样固定 protoc 3.20.3。
 add_library(pip_mfc_protocol STATIC

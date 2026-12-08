@@ -140,8 +140,8 @@ HFONT ControlFont(float logical_px, bool bold) {
     return font;
 }
 
-Gdiplus::Font* Font(float logical_px, int weight) {
-    const FontKey key{static_cast<int>(std::round(logical_px * Scale())), weight};
+Gdiplus::Font* FontPx(int pixel_size, int weight) {
+    const FontKey key{pixel_size, weight};
     std::lock_guard<std::mutex> lock(g_font_mutex);
     const auto found = g_fonts.find(key);
     if (found != g_fonts.end()) {
@@ -170,6 +170,10 @@ Gdiplus::Font* Font(float logical_px, int weight) {
     }
     g_fonts[key] = font;
     return font;
+}
+
+Gdiplus::Font* Font(float logical_px, int weight) {
+    return FontPx(static_cast<int>(std::round(logical_px * Scale())), weight);
 }
 
 void LoadBundledFonts(const std::wstring& assets_directory) {

@@ -101,8 +101,13 @@ cmake --build build/mfc --config Release
 
 ## 已知差异与验证边界
 
-- **未在本机构建验证**：交付环境没有 MSVC/MFC/FFmpeg/Protobuf 工具链，代码按接口与
-  规范静态编写；首次编译可能出现少量需要修正的编译错误，属预期范围。
+- **已在本机完成首次真实构建与启动验证**（2026-12-09）：VS Build Tools 2022 17.14
+  （MSVC 14.44 + MFC + Windows SDK 10.0.26100）、Protobuf 3.20.3（`/MD` 静态库）、
+  FFmpeg 7.1 共享 SDK；Ninja Release 全量编译与链接通过，欢迎页/比赛页/菜单可正常
+  交互，日志与偏好写盘正常。构建中修正的 10 处问题见
+  [`docs/mfc/README.md`](../docs/mfc/README.md#6-构建与运行验证2026-12-09)。
+- 真实 Broker 联调（22 topic 订阅与发布）、UDP 图传实流、串口回环与比赛页键鼠输出
+  仍需在机器人网络环境验证。
 - HUD 为简化版：保留双方 7/3/1 卡片、计时、控制点、自身血条、模块灯与快捷键提示；
   未实现原版的双弧热量、目标详情、经济块与 20 段弹量条。
 - 小地图使用 SVG 素材，MFC 无内置 SVG 解码，暂以占位框替代。
@@ -110,3 +115,11 @@ cmake --build build/mfc --config Release
 - RMUC、软件更新、崩溃转储、按键可视化键盘图未实现。
 
 更细的移植说明与逐项对照见 [`docs/mfc/README.md`](../docs/mfc/README.md)。
+
+## 界面预览
+
+![欢迎页](../docs/mfc/screenshots/welcome.jpg)
+
+![RMUL 比赛页](../docs/mfc/screenshots/arena.jpg)
+
+![客户端菜单](../docs/mfc/screenshots/client-menu.jpg)

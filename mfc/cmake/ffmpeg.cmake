@@ -47,8 +47,8 @@ endif()
 
 set(PIP_FFMPEG_RUNTIME_FILES "")
 if (pip_runtime_directory)
-    file(GLOB PIP_FFMPEG_RUNTIME_FILES "${pip_runtime_directory}/avcodec*.dll"
-        "${pip_runtime_directory}/avutil*.dll" "${pip_runtime_directory}/swscale*.dll")
+    # 运行时依赖闭包按目录整体复制：avcodec 还依赖 swresample 等，逐个列举容易漏。
+    file(GLOB PIP_FFMPEG_RUNTIME_FILES "${pip_runtime_directory}/*.dll")
     if (NOT PIP_FFMPEG_RUNTIME_FILES)
         message(WARNING "FFmpeg 运行库目录中没有找到 avcodec/avutil/swscale DLL：${pip_runtime_directory}")
     endif()

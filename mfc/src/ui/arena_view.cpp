@@ -24,7 +24,7 @@ bool ArenaView::Create(CWnd* parent, ClientController* controller) {
     controller_ = controller;
     const CString class_name =
         AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW));
-    return Create(class_name, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+    return CWnd::Create(class_name, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                   CRect(0, 0, 100, 100), parent, 0) != FALSE;
 }
 

@@ -43,7 +43,7 @@ class MainFrame final : public CFrameWnd {
     /** 切换全屏；恢复时回到切换前的位置与样式。 */
     void ToggleFullScreen();
 
-    bool PreTranslateMessage(MSG* message) override;
+    BOOL PreTranslateMessage(MSG* message) override;
 
    protected:
     afx_msg int OnCreate(LPCREATESTRUCT create_struct);

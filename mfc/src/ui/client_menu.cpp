@@ -72,7 +72,7 @@ bool ClientMenu::Create(CWnd* parent, ClientController* controller, CWnd* frame)
     frame_ = frame;
     const CString class_name = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS,
                                                    ::LoadCursorW(nullptr, IDC_ARROW));
-    if (!Create(class_name, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, CRect(0, 0, 0, 0),
+    if (!CWnd::Create(class_name, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, CRect(0, 0, 0, 0),
                 parent, 0)) {
         return false;
     }
@@ -83,7 +83,8 @@ bool ClientMenu::Create(CWnd* parent, ClientController* controller, CWnd* frame)
 void ClientMenu::Show(Panel panel) {
     panel_ = panel;
     ShowWindow(SW_SHOW);
-    SetWindowPos(nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    // 浮层必须显式提到同级最上层：arena 视图是后创建的兄弟窗口，ShowWindow 不保证盖住它。
+    SetWindowPos(&CWnd::wndTop, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     Rebuild();
     SetFocus();
 }
@@ -209,16 +210,16 @@ void ClientMenu::Layout() {
         field.label = label;
         field.value = value;
         field.key = key;
-        field.label_rect = CRect(left, y, left + S(150.0F), y + S(58.0F));
-        field.edit_rect = CRect(left + S(150.0F), y + S(10.0F), right, y + S(48.0F));
+        field.label_rect = CRect(left, y, left + S(150.0F), y + S(50.0F));
+        field.edit_rect = CRect(left + S(150.0F), y + S(8.0F), right, y + S(42.0F));
         fields_.push_back(std::move(field));
-        y += S(58.0F);
+        y += S(50.0F);
     };
 
     const auto add_button = [&](const std::wstring& label, bool primary, bool enabled, int action) {
         const int button_width = std::max(S(104.0F), S(16.0F) * static_cast<int>(label.size()) / 2 + S(32.0F));
         buttons_.push_back(Button{CRect(0, 0, 0, 0), label, primary, enabled, action});
-        buttons_.back().rect = CRect(0, 0, button_width, S(40.0F));
+        buttons_.back().rect = CRect(0, 0, button_width, S(36.0F));
     };
 
     switch (panel_) {
@@ -234,7 +235,7 @@ void ClientMenu::Layout() {
             add_field(L"Broker", ToW(session.broker_host), L"session.broker_host");
             add_field(L"端口", std::to_wstring(session.broker_port), L"session.broker_port");
             // 阵营芯片
-            const int chip_height = S(40.0F);
+            const int chip_height = S(34.0F);
             int chip_x = left;
             const std::pair<std::wstring, int> team_chips[] = {{L"红方", kTeamRed},
                                                                {L"蓝方", kTeamBlue}};
@@ -248,9 +249,10 @@ void ClientMenu::Layout() {
                 chip_x += S(96.0F) + S(12.0F);
             }
             y += chip_height + S(16.0F);
-            // 兵种芯片：4 列 × 2 行
+            // 兵种芯片：4 列 × 2 行；用实际最后一行底部推进 y，避免多算一行盖住按钮。
             int role_x = left;
             int role_row = y;
+            int role_bottom = y;
             int index = 0;
             for (const Role role : RoleOrder()) {
                 Chip chip;
@@ -258,14 +260,15 @@ void ClientMenu::Layout() {
                 chip.action = kRoleFirst + index;
                 chip.selected = session.robot_id == RobotIdFor(session.team, role);
                 chips_.push_back(chip);
+                role_bottom = chip.rect.bottom;
                 role_x += S(150.0F) + S(12.0F);
                 ++index;
                 if (index % 4 == 0) {
                     role_x = left;
-                    role_row += chip_height + S(10.0F);
+                    role_row += chip_height + S(8.0F);
                 }
             }
-            y = role_row + chip_height + S(20.0F);
+            y = role_bottom + S(12.0F);
             add_button(L"保存并连接", true, true, kApplyAndConnect);
             add_button(L"仅保存", false, true, kSaveFields);
             add_button(L"断开", false, true, kDisconnect);
@@ -309,11 +312,16 @@ void ClientMenu::Layout() {
             break;
     }
 
-    // 按钮流式排布：超出内容宽度自动换行，整体贴内容区底部上方。
+    // 有输入字段/身份芯片的页面：按钮紧跟内容流式排布；纯文字页面贴内容区底部，
+    // 避免按钮压住诊断文本或概览行。
     if (!buttons_.empty()) {
         const int gap = S(12.0F);
-        int row_y = content_rect_.bottom - S(72.0F) - (static_cast<int>(buttons_.size()) / 3) * S(52.0F);
+        int row_y = y + S(12.0F);
         int x = left;
+        if (fields_.empty() && chips_.empty()) {
+            const int rows = (static_cast<int>(buttons_.size()) + 2) / 3;
+            row_y = content_rect_.bottom - S(16.0F) - rows * S(36.0F) - (rows - 1) * gap;
+        }
         for (auto& button : buttons_) {
             if (x + button.rect.Width() > right) {
                 x = left;
@@ -321,6 +329,14 @@ void ClientMenu::Layout() {
             }
             button.rect.MoveToXY(x, row_y);
             x += button.rect.Width() + gap;
+        }
+        // 极端窄窗时仍不允许盖住底部操作条：整体上移到可用区域内。
+        const int max_bottom = footer_rect_.top - S(12.0F);
+        if (!buttons_.empty() && buttons_.back().rect.bottom > max_bottom) {
+            const int shift = buttons_.back().rect.bottom - max_bottom;
+            for (auto& button : buttons_) {
+                button.rect.OffsetRect(0, -shift);
+            }
         }
     }
 }
@@ -810,6 +826,9 @@ void ClientMenu::ApplyFields(bool connect_after) {
 }
 
 void ClientMenu::Invoke(int action) {
+    // 用户主动点击才触发；记录动作号便于本机排查“点了没反应”，不含任何配置内容。
+    Logger::Instance().Write(LogLevel::kInfo, "ui", "menu_action",
+                             "{\"action\":" + std::to_string(action) + "}");
     std::wstring error;
     switch (action) {
         case kTeamRed:

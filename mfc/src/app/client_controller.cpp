@@ -507,8 +507,6 @@ void ClientController::ApplyMessage(const std::string& topic, const std::string&
     ApplyOfficialMessage(topic, *message, preferences_.session.robot_id, &snapshot_);
 }
 
-const MatchSnapshot& ClientController::snapshot() const { return snapshot_; }
-
 std::shared_ptr<const VideoFrame> ClientController::TakeLatestFrame() {
     video_frames_pending_ = false;
     return video_.TakeLatestFrame();
